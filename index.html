@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>LDC Catering Surabaya</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<link rel="stylesheet"
+href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<!-- Firebase -->
+
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-storage-compat.js"></script>
+
+<style>
+
+.hero{
+background:url("https://images.unsplash.com/photo-1555939594-58d7cb561ad1") center/cover;
+}
+
+.card:hover{
+transform:scale(1.05);
+transition:0.3s;
+}
+
+</style>
+
+</head>
+
+<body class="bg-gray-50">
+
+<!-- NAVBAR -->
+
+<nav class="bg-blue-900 text-white p-4 flex justify-between items-center">
+
+<h1 class="text-xl font-bold">LDC Catering</h1>
+
+<div class="space-x-6 hidden md:block">
+
+<a href="#">Home</a>
+<a href="#menu">Menu</a>
+<a href="#about">About</a>
+<a href="#contact">Contact</a>
+
+</div>
+
+<div class="flex items-center gap-4">
+
+<button onclick="toggleDark()">🌙</button>
+
+<button onclick="adminLogin()"
+class="bg-yellow-500 px-3 py-1 rounded">
+Admin
+</button>
+
+<div>
+<i class="fa-solid fa-cart-shopping"></i>
+<span id="cart">0</span>
+</div>
+
+</div>
+
+</nav>
+
+<!-- HERO -->
+
+<section class="hero h-[550px] flex items-center justify-center text-white text-center">
+
+<div class="bg-black/60 p-10 rounded-xl">
+
+<h1 class="text-5xl font-bold mb-4">
+Premium Catering Surabaya
+</h1>
+
+<p class="mb-6">
+Catering Kantor • Wedding • Event
+</p>
+
+<a href="#menu"
+class="bg-yellow-500 px-6 py-3 rounded-lg font-bold">
+Lihat Menu
+</a>
+
+</div>
+
+</section>
+
+<!-- SEARCH -->
+
+<div class="text-center mt-10">
+
+<input id="searchMenu"
+placeholder="Cari menu..."
+class="border p-3 rounded w-80"
+onkeyup="searchMenu()">
+
+</div>
+
+<!-- MENU -->
+
+<section id="menu" class="py-16 bg-white">
+
+<h2 class="text-3xl font-bold text-center mb-12">
+Menu Catering
+</h2>
+
+<div id="menuGrid"
+class="grid md:grid-cols-3 gap-10 max-w-6xl mx-auto">
+
+</div>
+
+</section>
+
+<!-- CART -->
+
+<section class="py-16 text-center">
+
+<h2 class="text-3xl font-bold mb-6">
+Keranjang
+</h2>
+
+<div id="cartItems" class="max-w-xl mx-auto text-left"></div>
+
+<p class="text-xl font-bold mt-4">
+Total: Rp <span id="total">0</span>
+</p>
+
+<button onclick="orderWA()"
+class="bg-green-500 text-white px-8 py-3 rounded-xl mt-4">
+
+Order via WhatsApp
+
+</button>
+
+</section>
+
+<!-- ADMIN PANEL -->
+
+<section id="adminPanel"
+style="display:none"
+class="p-10 bg-gray-100">
+
+<h2 class="text-2xl font-bold mb-6">
+Admin Tambah Menu
+</h2>
+
+<input id="menuName"
+placeholder="Nama Menu"
+class="border p-2 mr-2">
+
+<input id="menuPrice"
+placeholder="Harga"
+class="border p-2 mr-2">
+
+<input type="file" id="menuImage">
+
+<button onclick="uploadMenu()"
+class="bg-blue-900 text-white px-4 py-2 rounded">
+
+Upload Menu
+
+</button>
+
+</section>
+
+<!-- ABOUT -->
+
+<section id="about" class="py-16 text-center bg-gray-100">
+
+<h2 class="text-3xl font-bold mb-6">
+Tentang Kami
+</h2>
+
+<p class="max-w-3xl mx-auto">
+
+LDC Catering adalah layanan katering profesional
+yang melayani catering kantor, wedding,
+dan event di Surabaya.
+
+</p>
+
+</section>
+
+<!-- CONTACT -->
+
+<section id="contact" class="py-16 text-center">
+
+<h2 class="text-3xl font-bold mb-6">
+Hubungi Kami
+</h2>
+
+<a href="https://wa.me/6282257301248"
+class="bg-green-500 text-white px-8 py-4 rounded-xl">
+
+<i class="fa-brands fa-whatsapp"></i>
+WhatsApp
+
+</a>
+
+</section>
+
+<footer class="bg-gray-900 text-white text-center p-6">
+
+© 2026 LDC Catering
+
+</footer>
+
+<script>
+
+/* Firebase Config */
+
+const firebaseConfig = {
+
+apiKey:"API_KEY",
+authDomain:"PROJECT.firebaseapp.com",
+projectId:"PROJECT",
+storageBucket:"PROJECT.appspot.com",
+messagingSenderId:"XXXX",
+appId:"XXXX"
+
+}
+
+firebase.initializeApp(firebaseConfig)
+
+const auth = firebase.auth()
+const db = firebase.firestore()
+const storage = firebase.storage()
+
+/* Cart System */
+
+let cart=[]
+let total=0
+
+function addCart(name,price){
+
+cart.push({name,price})
+total+=price
+
+document.getElementById("cart").innerText=cart.length
+
+renderCart()
+
+}
+
+function renderCart(){
+
+let html=""
+
+cart.forEach(item=>{
+html+=`<p>${item.name} - Rp ${item.price}</p>`
+})
+
+document.getElementById("cartItems").innerHTML=html
+document.getElementById("total").innerText=total
+
+}
+
+/* WhatsApp Order */
+
+function orderWA(){
+
+let text="Halo saya ingin order:%0A"
+
+cart.forEach(item=>{
+text+=item.name+"%0A"
+})
+
+text+="Total: Rp "+total
+
+window.open("https://wa.me/6282257301248?text="+text)
+
+}
+
+/* Dark Mode */
+
+function toggleDark(){
+
+document.body.classList.toggle("bg-gray-900")
+document.body.classList.toggle("text-white")
+
+}
+
+/* Admin Login */
+
+function adminLogin(){
+
+const provider = new firebase.auth.GoogleAuthProvider()
+
+auth.signInWithPopup(provider)
+
+.then(()=>{
+
+document.getElementById("adminPanel").style.display="block"
+
+})
+
+}
+
+/* Upload Menu */
+
+async function uploadMenu(){
+
+let name=document.getElementById("menuName").value
+let price=document.getElementById("menuPrice").value
+let file=document.getElementById("menuImage").files[0]
+
+let ref=storage.ref("menu/"+file.name)
+
+await ref.put(file)
+
+let url=await ref.getDownloadURL()
+
+await db.collection("menu").add({
+
+name:name,
+price:price,
+image:url
+
+})
+
+alert("Menu berhasil ditambahkan")
+
+loadMenu()
+
+}
+
+/* Load Menu */
+
+function loadMenu(){
+
+db.collection("menu").get().then(snapshot=>{
+
+let html=""
+
+snapshot.forEach(doc=>{
+
+let data=doc.data()
+
+html+=`
+
+<div class="card bg-gray-100 rounded-xl shadow">
+
+<img src="${data.image}">
+
+<div class="p-4">
+
+<h3 class="font-bold text-xl">
+${data.name}
+</h3>
+
+<p class="text-blue-900 font-bold">
+Rp ${data.price}
+</p>
+
+<button onclick="addCart('${data.name}',${data.price})"
+class="bg-blue-900 text-white px-4 py-2 rounded mt-2">
+
+Tambah
+
+</button>
+
+</div>
+</div>
+
+`
+
+})
+
+document.getElementById("menuGrid").innerHTML=html
+
+})
+
+}
+
+loadMenu()
+
+/* Search */
+
+function searchMenu(){
+
+let input=document.getElementById("searchMenu").value.toLowerCase()
+
+let cards=document.querySelectorAll(".card")
+
+cards.forEach(card=>{
+
+let text=card.innerText.toLowerCase()
+
+card.style.display=text.includes(input) ? "block":"none"
+
+})
+
+}
+
+</script>
+
+</body>
+</html>
